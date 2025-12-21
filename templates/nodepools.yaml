@@ -1,0 +1,76 @@
+
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: controller
+  namespace: {{ .Values.namespace }}
+  labels:
+    strimzi.io/cluster: {{ .Values.kafka.name }}
+spec:
+  replicas: {{ .Values.controller.replicas }}
+  roles:
+    - controller
+  resources:
+    requests:
+      memory: {{ .Values.controller.resources.requests.memory }}
+      cpu: {{ .Values.controller.resources.requests.cpu }}
+    limits:
+      memory: {{ .Values.controller.resources.limits.memory }}
+      cpu: {{ .Values.controller.resources.limits.cpu }}
+  jvmOptions:
+    -Xms: {{ .Values.controller.jvmMs | quote }}
+    -Xmx: {{ .Values.controller.jvmMx | quote }}
+    gcLoggingEnabled: true
+  storage:
+    type: persistent-claim
+    size: {{ .Values.controller.storageSize }}
+    class: {{ .Values.controller.storageClass }}
+    deleteClaim: false
+  template:
+    pod:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  strimzi.io/pool-name: controller
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 120
+---
+apiVersion: kafka.strimzi.io/v1
+kind: KafkaNodePool
+metadata:
+  name: broker
+  namespace: {{ .Values.namespace }}
+  labels:
+    strimzi.io/cluster: {{ .Values.kafka.name }}
+spec:
+  replicas: {{ .Values.broker.replicas }}
+  roles:
+    - broker
+  resources:
+    requests:
+      memory: {{ .Values.broker.resources.requests.memory }}
+      cpu: {{ .Values.broker.resources.requests.cpu }}
+    limits:
+      memory: {{ .Values.broker.resources.limits.memory }}
+      cpu: {{ .Values.broker.resources.limits.cpu }}
+  jvmOptions:
+    -Xms: {{ .Values.broker.jvmMs | quote }}
+    -Xmx: {{ .Values.broker.jvmMx | quote }}
+    gcLoggingEnabled: true
+  storage:
+    type: persistent-claim
+    size: {{ .Values.broker.storageSize }}
+    class: {{ .Values.broker.storageClass }}
+    deleteClaim: false
+  template:
+    pod:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  strimzi.io/pool-name: broker
+              topologyKey: kubernetes.io/hostname
+      terminationGracePeriodSeconds: 120

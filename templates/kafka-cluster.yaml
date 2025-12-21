@@ -1,0 +1,91 @@
+apiVersion: kafka.strimzi.io/v1
+kind: Kafka
+metadata:
+  name: {{ .Values.kafka.name }}
+  namespace: {{ .Values.namespace }}
+  annotations:
+    strimzi.io/node-pools: enabled
+    strimzi.io/kraft: enabled
+spec:
+  kafka:
+    version: {{ .Values.kafka.version | quote }}
+    readinessProbe:
+      initialDelaySeconds: 60
+      periodSeconds: 10
+      timeoutSeconds: 10
+      failureThreshold: 3
+      successThreshold: 1
+    livenessProbe:
+      initialDelaySeconds: 60
+      periodSeconds: 20
+      timeoutSeconds: 15
+      failureThreshold: 6
+    listeners:
+      - name: plain
+        port: 9092
+        type: internal
+        tls: false
+      - name: tls
+        port: 9093
+        type: internal
+        tls: true
+    config:
+      offsets.topic.replication.factor: {{ .Values.kafka.config.offsetsTopicReplication }}
+      transaction.state.log.replication.factor: {{ .Values.kafka.config.transactionLogReplication }}
+      transaction.state.log.min.isr: {{ .Values.kafka.config.minIsr }}
+      default.replication.factor: 3
+      min.insync.replicas: 2
+      num.partitions: 3
+      auto.create.topics.enable: "false"
+      delete.topic.enable: "true"
+      num.network.threads: 6
+      num.io.threads: 12
+      socket.send.buffer.bytes: 102400
+      socket.receive.buffer.bytes: 102400
+      socket.request.max.bytes: 104857600
+      log.retention.hours: {{ .Values.kafka.config.logRetentionHours }}
+      log.segment.bytes: {{ .Values.kafka.config.logSegmentBytes }}
+    metricsConfig:
+      type: jmxPrometheusExporter
+      valueFrom:
+        configMapKeyRef:
+          name: kafka-metrics
+          key: kafka-metrics-config.yml
+  kafkaExporter:
+    topicRegex: ".*"
+    groupRegex: ".*"
+    resources:
+      requests:
+        memory: {{ .Values.kafka.resources.memory }}
+        cpu: {{ .Values.kafka.resources.cpu }}
+      limits:
+        memory: {{ .Values.kafka.resources.limitMemory }}
+        cpu: {{ .Values.kafka.resources.limitCpu }}
+    template:
+      pod:
+        affinity:
+          podAntiAffinity:
+            preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                podAffinityTerm:
+                  labelSelector:
+                    matchLabels:
+                      strimzi.io/cluster: {{ .Values.kafka.name }}
+                  topologyKey: kubernetes.io/hostname
+  entityOperator:
+    topicOperator:
+      resources:
+        requests:
+          memory: 512Mi
+          cpu: "500m"
+        limits:
+          memory: 1Gi
+          cpu: "1000m"
+    userOperator:
+      resources:
+        requests:
+          memory: 256Mi
+          cpu: "250m"
+        limits:
+          memory: 512Mi
+          cpu: "500m"
